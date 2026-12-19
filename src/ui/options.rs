@@ -6,14 +6,14 @@ use super::main_win::owner_button;
 use super::theme::*;
 use super::*;
 use crate::state::*;
-use crate::texts::{lx, ux};
+use crate::texts::{lx, sprintf, tx, ux};
 use crate::whisper;
 use crate::win::{self, rect, wide, HWND, LPARAM, LRESULT, RECT, WPARAM};
 
 pub const DLG_W: i32 = 640;
 pub const DLG_STYLE: u32 = win::WS_CAPTION | win::WS_SYSMENU | win::WS_CLIPCHILDREN;
 
-handles!(H_OPTIONS, H_OPT_PATH, H_OPT_BROWSE, H_OPT_ENGINE, H_OPT_ENGINE_PATH, H_OPT_ENGINE_DL, H_OPT_MODEL, H_OPT_MODEL_PATH, H_OPT_MODEL_DL, H_OPT_SAVE, H_OPT_UISCALE, OPT_STATUS_ENGINE, OPT_STATUS_MODEL);
+handles!(H_OPTIONS, H_OPT_PATH, H_OPT_BROWSE, H_OPT_ENGINE, H_OPT_ENGINE_PATH, H_OPT_ENGINE_DL, H_OPT_MODEL, H_OPT_MODEL_PATH, H_OPT_MODEL_DL, H_OPT_SAVE, H_OPT_UISCALE, OPT_STATUS_ENGINE, OPT_STATUS_MODEL, OPT_STATUS_YTDLP);
 
 // ---------------- shared dialog helpers ----------------
 
@@ -27,13 +27,32 @@ pub fn fit_client(hwnd: HWND, w: i32, h: i32) {
     }
 }
 
+/// v13.06: where the yt-dlp status light is drawn (logical units, 0 = hidden).
+static OPT_YTDLP_DOT: std::sync::Mutex<Option<RECT>> = std::sync::Mutex::new(None);
+const OPT_YTDLP_TIMER: usize = 7702;
+
+fn ytdlp_light_color() -> u32 {
+    match ytdlp_status().state {
+        YtdlpState::Latest | YtdlpState::Updated => COL_BLUE,
+        YtdlpState::Checking => COL_WARNING,
+        YtdlpState::Failed => COL_DANGER,
+    }
+}
+
 fn paint_dialog(hwnd: HWND) {
     unsafe {
         let mut ps = win::PAINTSTRUCT::default();
         let hdc = win::BeginPaint(hwnd, &mut ps);
         let mut rc = RECT::default();
         win::GetClientRect(hwnd, &mut rc);
-        paint_buffered(hdc, 0, 0, rc.right, rc.bottom, |dc| paint_surfaces(dc, hwnd, us_rect(rc)));
+        paint_buffered(hdc, 0, 0, rc.right, rc.bottom, |dc| {
+            paint_surfaces(dc, hwnd, us_rect(rc));
+            if opt_tab() == 0 {
+                if let Some(r) = *OPT_YTDLP_DOT.lock().unwrap() {
+                    draw_circle(dc, r, ytdlp_light_color());
+                }
+            }
+        });
         win::EndPaint(hwnd, &ps);
     }
 }
@@ -181,7 +200,8 @@ fn switch_tab(hwnd: HWND, tab: i32) {
 }
 
 fn forget_page_handles() {
-    for h in [&H_OPT_PATH, &H_OPT_BROWSE, &H_OPT_ENGINE, &H_OPT_ENGINE_PATH, &H_OPT_ENGINE_DL, &H_OPT_MODEL, &H_OPT_MODEL_PATH, &H_OPT_MODEL_DL, &H_OPT_SAVE, &H_OPT_UISCALE, &OPT_STATUS_ENGINE, &OPT_STATUS_MODEL] {
+    *OPT_YTDLP_DOT.lock().unwrap() = None;
+    for h in [&H_OPT_PATH, &H_OPT_BROWSE, &H_OPT_ENGINE, &H_OPT_ENGINE_PATH, &H_OPT_ENGINE_DL, &H_OPT_MODEL, &H_OPT_MODEL_PATH, &H_OPT_MODEL_DL, &H_OPT_SAVE, &H_OPT_UISCALE, &OPT_STATUS_ENGINE, &OPT_STATUS_MODEL, &OPT_STATUS_YTDLP] {
         put(h, 0);
     }
     super::insta_tab::forget_handles();
@@ -229,6 +249,12 @@ fn build_options(hwnd: HWND) {
     add_card(hwnd, y, y + 92, ux("ui_scale_section"));
     y += 92 + 12;
 
+    // v13.06: yt-dlp latest-version light (blue = latest)
+    *OPT_YTDLP_DOT.lock().unwrap() = Some(rect(x0, y + 47, x0 + 14, y + 61));
+    put(&OPT_STATUS_YTDLP, status_static(hwnd, rect(x0 + 24, y + 40, x1, y + 68)));
+    add_card(hwnd, y, y + 80, "yt-dlp".to_string());
+    y += 80 + 12;
+
     // Whisper
     let top = y;
     add_label(hwnd, &lx("whisper_engine"), rect(x0, y + 40, x1, y + 58), true);
@@ -271,6 +297,16 @@ pub fn refresh_options_status() {
     let mod_state = if std::fs::metadata(&mod_path).map(|m| m.len() > 1024 * 1024).unwrap_or(false) { lx("model_installed") } else { lx("model_missing") };
     set_text(get(&H_OPT_ENGINE_PATH), &eng.to_string_lossy());
     set_text(get(&H_OPT_MODEL_PATH), &mod_path.to_string_lossy());
+    let yt = ytdlp_status();
+    let yt_text = match yt.state {
+        YtdlpState::Latest => sprintf(&ux("ytdlp_opt_latest_fmt"), &[&yt.local]),
+        YtdlpState::Updated => sprintf(&ux("ytdlp_opt_updated_fmt"), &[&yt.local]),
+        YtdlpState::Checking if !yt.latest.is_empty() => format!("yt-dlp {} · {}", yt.latest, tx().ytdlp_checking),
+        YtdlpState::Checking => tx().ytdlp_checking.to_string(),
+        YtdlpState::Failed if !yt.local.is_empty() => format!("yt-dlp {} · {}", yt.local, ux("ytdlp_opt_failed")),
+        YtdlpState::Failed => ux("ytdlp_opt_failed"),
+    };
+    set_text(get(&OPT_STATUS_YTDLP), &yt_text);
     set_text(get(&OPT_STATUS_ENGINE), &eng_state);
     set_text(get(&OPT_STATUS_MODEL), &mod_state);
     invalidate(get(&H_OPT_ENGINE));
@@ -356,6 +392,15 @@ pub unsafe extern "system" fn options_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM,
             put(&H_OPTIONS, hwnd);
             build_options(hwnd);
             refresh_options_status();
+            // v13.06: keep the yt-dlp light current while Options is open.
+            win::SetTimer(hwnd, OPT_YTDLP_TIMER, 1000, 0);
+            return 0;
+        }
+        win::WM_TIMER => {
+            if wp == OPT_YTDLP_TIMER && opt_tab() == 0 {
+                refresh_options_status();
+                invalidate(hwnd);
+            }
             return 0;
         }
         win::WM_COMMAND => {
@@ -419,6 +464,7 @@ pub unsafe extern "system" fn options_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM,
             return 0;
         }
         win::WM_DESTROY => {
+            win::KillTimer(hwnd, OPT_YTDLP_TIMER);
             set_hover(0, String::new());
             // The children still exist here: keep what was typed in the Instagram tab.
             super::insta_tab::save_fields();

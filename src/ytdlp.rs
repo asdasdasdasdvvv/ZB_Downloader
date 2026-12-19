@@ -577,10 +577,12 @@ pub fn update_ytdlp_now(mut progress: impl FnMut(&str, i32)) -> Result<UpdateRes
 /// Background check when the window opens. The status bar is only
 /// overwritten while it still shows our own message.
 pub fn auto_update_ytdlp() {
+    state::set_ytdlp_status(state::YtdlpState::Checking, "", "");
     let last = std::sync::Arc::new(Mutex::new(tx().ytdlp_checking.to_string()));
     state::set_status(lock(&last).clone());
     let l2 = last.clone();
     let res = update_ytdlp_now(move |tag, pct| {
+        state::set_ytdlp_status(state::YtdlpState::Checking, "", tag);
         let s = sprintf(&ux("ytdlp_downloading_fmt"), &[&tag, &pct]);
         *lock(&l2) = s.clone();
         state::set_status(s);
@@ -588,13 +590,21 @@ pub fn auto_update_ytdlp() {
     let idle = state::status_text() == *lock(&last);
     match res {
         Err(_) => {
+            state::set_ytdlp_status(state::YtdlpState::Failed, "", "");
             if idle {
                 state::set_status(ux("ytdlp_failed"));
             }
         }
-        Ok(r) if r.updated && r.from.is_empty() => state::set_status(sprintf(&ux("ytdlp_installed_fmt"), &[&r.to])),
-        Ok(r) if r.updated => state::set_status(sprintf(&ux("ytdlp_updated_fmt"), &[&r.from, &r.to])),
+        Ok(r) if r.updated && r.from.is_empty() => {
+            state::set_ytdlp_status(state::YtdlpState::Updated, &r.to, &r.to);
+            state::set_status(sprintf(&ux("ytdlp_installed_fmt"), &[&r.to]));
+        }
+        Ok(r) if r.updated => {
+            state::set_ytdlp_status(state::YtdlpState::Updated, &r.to, &r.to);
+            state::set_status(sprintf(&ux("ytdlp_updated_fmt"), &[&r.from, &r.to]));
+        }
         Ok(r) => {
+            state::set_ytdlp_status(state::YtdlpState::Latest, &r.to, &r.to);
             if idle {
                 state::set_status(sprintf(&ux("ytdlp_uptodate_fmt"), &[&r.to]));
             }

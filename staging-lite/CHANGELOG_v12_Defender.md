@@ -2,6 +2,7 @@
 
 ## v13.06
 
+- 옵션창에 yt-dlp 최신 상태 표시등 추가 (파란등 = 최신, 확인 중 = 노랑, 실패 = 빨강)
 - FFmpeg/ffprobe는 셋업에 넣지 않고 설치 후 자동 다운로드(SHA-256 검증), 셋업 용량 감소
 - GitHub 공개 저장소 소스 공개 (https://github.com/asdasdasdasdvvv/ZB_Downloader)
 

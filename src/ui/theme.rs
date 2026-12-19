@@ -38,6 +38,7 @@ pub const COL_ACCENT_LINE: u32 = rgb(122, 74, 56);
 pub const COL_ON_ACCENT: u32 = rgb(255, 250, 245);
 pub const COL_TRACK: u32 = rgb(60, 58, 54);
 pub const COL_SUCCESS: u32 = rgb(128, 192, 138);
+pub const COL_BLUE: u32 = rgb(96, 165, 250); // v13.06: yt-dlp latest light
 pub const COL_PURPLE: u32 = rgb(172, 150, 232);
 pub const COL_PURPLE_SOFT: u32 = rgb(48, 43, 64);
 pub const COL_DANGER: u32 = rgb(232, 108, 98);

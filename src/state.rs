@@ -677,6 +677,42 @@ pub fn status_text() -> String {
     lock(&STATUS).clone()
 }
 
+// ---------------- yt-dlp update status (v13.06) ----------------
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum YtdlpState {
+    Checking,
+    Latest,
+    Updated,
+    Failed,
+}
+
+#[derive(Clone)]
+pub struct YtdlpStatus {
+    pub state: YtdlpState,
+    pub local: String,
+    pub latest: String,
+}
+
+static YTDLP_STATUS: LazyLock<Mutex<YtdlpStatus>> = LazyLock::new(|| {
+    Mutex::new(YtdlpStatus { state: YtdlpState::Checking, local: String::new(), latest: String::new() })
+});
+
+pub fn set_ytdlp_status(state: YtdlpState, local: &str, latest: &str) {
+    let mut s = lock(&YTDLP_STATUS);
+    s.state = state;
+    if !local.is_empty() {
+        s.local = local.to_string();
+    }
+    if !latest.is_empty() {
+        s.latest = latest.to_string();
+    }
+}
+
+pub fn ytdlp_status() -> YtdlpStatus {
+    lock(&YTDLP_STATUS).clone()
+}
+
 // ---------------- retry button ----------------
 
 static RETRY_URLS: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
