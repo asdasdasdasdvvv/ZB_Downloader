@@ -165,6 +165,9 @@ pub fn ytdlp_path() -> PathBuf {
 pub fn ffmpeg_path() -> PathBuf {
     tools_dir().join("ffmpeg.exe")
 }
+pub fn ffprobe_path() -> PathBuf {
+    tools_dir().join("ffprobe.exe")
+}
 
 // ---------------- settings ----------------
 
@@ -711,6 +714,35 @@ pub fn set_ytdlp_status(state: YtdlpState, local: &str, latest: &str) {
 
 pub fn ytdlp_status() -> YtdlpStatus {
     lock(&YTDLP_STATUS).clone()
+}
+
+// ---------------- FFmpeg download status (v13.06) ----------------
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum FfmpegState {
+    Downloading,
+    Ready,
+    Failed,
+}
+
+#[derive(Clone, Copy)]
+pub struct FfmpegStatus {
+    pub state: FfmpegState,
+    pub percent: i32,
+}
+
+static FFMPEG_STATUS: LazyLock<Mutex<FfmpegStatus>> = LazyLock::new(|| {
+    Mutex::new(FfmpegStatus { state: FfmpegState::Downloading, percent: 0 })
+});
+
+pub fn set_ffmpeg_status(state: FfmpegState, percent: i32) {
+    let mut s = lock(&FFMPEG_STATUS);
+    s.state = state;
+    s.percent = percent;
+}
+
+pub fn ffmpeg_status() -> FfmpegStatus {
+    *lock(&FFMPEG_STATUS)
 }
 
 // ---------------- retry button ----------------

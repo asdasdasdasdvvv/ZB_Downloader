@@ -2,6 +2,7 @@
 
 pub mod cli;
 pub mod env_guard;
+pub mod ffmpeg;
 pub mod fsutil;
 pub mod links;
 pub mod net;

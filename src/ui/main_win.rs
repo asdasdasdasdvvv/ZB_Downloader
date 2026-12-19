@@ -877,6 +877,9 @@ unsafe fn create_ui(hwnd: HWND) {
     super::library::load_saved_thumbs();
     // v12.8: check GitHub for a newer yt-dlp in the background (SHA-256 verified swap).
     std::thread::spawn(crate::ytdlp::auto_update_ytdlp);
+    // v13.06: fetch FFmpeg/ffprobe on first launch when tools\ lacks them
+    // (zip installs have no installer to do it).
+    std::thread::spawn(crate::ffmpeg::ensure_ffmpeg);
     std::thread::spawn(super::library::repair_broken_titles);
 }
 

@@ -13,7 +13,7 @@ use crate::win::{self, rect, wide, HWND, LPARAM, LRESULT, RECT, WPARAM};
 pub const DLG_W: i32 = 640;
 pub const DLG_STYLE: u32 = win::WS_CAPTION | win::WS_SYSMENU | win::WS_CLIPCHILDREN;
 
-handles!(H_OPTIONS, H_OPT_PATH, H_OPT_BROWSE, H_OPT_ENGINE, H_OPT_ENGINE_PATH, H_OPT_ENGINE_DL, H_OPT_MODEL, H_OPT_MODEL_PATH, H_OPT_MODEL_DL, H_OPT_SAVE, H_OPT_UISCALE, OPT_STATUS_ENGINE, OPT_STATUS_MODEL, OPT_STATUS_YTDLP);
+handles!(H_OPTIONS, H_OPT_PATH, H_OPT_BROWSE, H_OPT_ENGINE, H_OPT_ENGINE_PATH, H_OPT_ENGINE_DL, H_OPT_MODEL, H_OPT_MODEL_PATH, H_OPT_MODEL_DL, H_OPT_SAVE, H_OPT_UISCALE, OPT_STATUS_ENGINE, OPT_STATUS_MODEL, OPT_STATUS_YTDLP, OPT_STATUS_FFMPEG);
 
 // ---------------- shared dialog helpers ----------------
 
@@ -29,6 +29,8 @@ pub fn fit_client(hwnd: HWND, w: i32, h: i32) {
 
 /// v13.06: where the yt-dlp status light is drawn (logical units, 0 = hidden).
 static OPT_YTDLP_DOT: std::sync::Mutex<Option<RECT>> = std::sync::Mutex::new(None);
+/// v13.06: same for the FFmpeg status light.
+static OPT_FFMPEG_DOT: std::sync::Mutex<Option<RECT>> = std::sync::Mutex::new(None);
 const OPT_YTDLP_TIMER: usize = 7702;
 
 fn ytdlp_light_color() -> u32 {
@@ -36,6 +38,14 @@ fn ytdlp_light_color() -> u32 {
         YtdlpState::Latest | YtdlpState::Updated => COL_BLUE,
         YtdlpState::Checking => COL_WARNING,
         YtdlpState::Failed => COL_DANGER,
+    }
+}
+
+fn ffmpeg_light_color() -> u32 {
+    match ffmpeg_status().state {
+        FfmpegState::Ready => COL_BLUE,
+        FfmpegState::Downloading => COL_WARNING,
+        FfmpegState::Failed => COL_DANGER,
     }
 }
 
@@ -50,6 +60,9 @@ fn paint_dialog(hwnd: HWND) {
             if opt_tab() == 0 {
                 if let Some(r) = *OPT_YTDLP_DOT.lock().unwrap() {
                     draw_circle(dc, r, ytdlp_light_color());
+                }
+                if let Some(r) = *OPT_FFMPEG_DOT.lock().unwrap() {
+                    draw_circle(dc, r, ffmpeg_light_color());
                 }
             }
         });
@@ -255,6 +268,12 @@ fn build_options(hwnd: HWND) {
     add_card(hwnd, y, y + 80, "yt-dlp".to_string());
     y += 80 + 12;
 
+    // v13.06: FFmpeg download light (blue = ready)
+    *OPT_FFMPEG_DOT.lock().unwrap() = Some(rect(x0, y + 47, x0 + 14, y + 61));
+    put(&OPT_STATUS_FFMPEG, status_static(hwnd, rect(x0 + 24, y + 40, x1, y + 68)));
+    add_card(hwnd, y, y + 80, "FFmpeg".to_string());
+    y += 80 + 12;
+
     // Whisper
     let top = y;
     add_label(hwnd, &lx("whisper_engine"), rect(x0, y + 40, x1, y + 58), true);
@@ -307,6 +326,13 @@ pub fn refresh_options_status() {
         YtdlpState::Failed => ux("ytdlp_opt_failed"),
     };
     set_text(get(&OPT_STATUS_YTDLP), &yt_text);
+    let ff = ffmpeg_status();
+    let ff_text = match ff.state {
+        FfmpegState::Ready => ux("ffmpeg_opt_ready"),
+        FfmpegState::Downloading => sprintf(&ux("ffmpeg_opt_downloading_fmt"), &[&ff.percent]),
+        FfmpegState::Failed => ux("ffmpeg_opt_failed"),
+    };
+    set_text(get(&OPT_STATUS_FFMPEG), &ff_text);
     set_text(get(&OPT_STATUS_ENGINE), &eng_state);
     set_text(get(&OPT_STATUS_MODEL), &mod_state);
     invalidate(get(&H_OPT_ENGINE));
