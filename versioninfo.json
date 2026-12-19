@@ -1,0 +1,20 @@
+{
+  "FixedFileInfo": {
+    "FileVersion": {"Major": 13, "Minor": 6, "Patch": 0, "Build": 0},
+    "ProductVersion": {"Major": 13, "Minor": 6, "Patch": 0, "Build": 0},
+    "FileFlagsMask": "3f", "FileFlags": "00", "FileOS": "040004", "FileType": "01", "FileSubType": "00"
+  },
+  "StringFileInfo": {
+    "CompanyName": "Jin Seokhoon",
+    "FileDescription": "ZB Downloader",
+    "FileVersion": "13.6.0.0",
+    "InternalName": "ZB_Downloader.exe",
+    "LegalCopyright": "Copyright (c) 2026 Jin Seokhoon",
+    "OriginalFilename": "ZB_Downloader.exe",
+    "ProductName": "ZB Downloader",
+    "ProductVersion": "13.6.0.0"
+  },
+  "VarFileInfo": {"Translation": {"LangID": "0409", "CharsetID": "04B0"}},
+  "IconPath": "app.ico",
+  "ManifestPath": "app.manifest"
+}

@@ -1,0 +1,35 @@
+ZB Downloader v12.8 components (Windows x64)
+
+yt-dlp 2026.11.23
+Source: https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe
+SHA-256: 622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c
+
+FFmpeg essentials build (2026-09-19 release archive)
+Source: https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.zip
+SHA-256: 60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba
+
+Optional Whisper engine download: whisper.cpp Windows x64
+The app checks the ggml-org GitHub release API for the latest available CPU
+binary and requires its published SHA-256 digest before installing it.
+Example verified release: b5130, whisper-bin-x64.zip
+Source: https://github.com/ggml-org/whisper.cpp/releases/download/b5130/whisper-bin-x64.zip
+SHA-256: f9ec6c52a2e949b62ab51fa21d0d497958f9e41c3010c157c4e42932d5316f3c
+
+Optional Whisper Base model, ggml-base.bin
+Source: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+SHA-256: 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
+Other selectable model SHA-256 values:
+Tiny: be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21
+Small: 1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b
+Medium: 6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208
+
+Only yt-dlp and FFmpeg are fetched at build time and bundled in Setup.
+Whisper engine and model are fetched on demand from the listed HTTPS sources
+and verified against their SHA-256 before installation.
+License texts are installed in the licenses directory. FFmpeg source is available
+from https://ffmpeg.org/download.html and the exact build vendor is listed above.
+
+v12.7: Instagram downloader (tools\InstaloaderDownloader.exe)
+Built from F:\OneDrive\48_Coding\92_InstaloaderDownloader\main.py with
+PyInstaller, bundling Instaloader 4.16 (MIT) and CustomTkinter 6.0.0 (MIT).
+Opened from the "인스타 / Instagram" button in the main window.

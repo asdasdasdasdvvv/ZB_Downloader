@@ -1,0 +1,42 @@
+[package]
+name = "zbdownloader"
+version = "13.6.0"
+edition = "2021"
+description = "ZB Downloader"
+authors = ["Jin Seokhoon <sitsod@naver.com>"]
+build = "build.rs"
+publish = false
+
+[lib]
+name = "zb"
+path = "src/lib.rs"
+
+# Window program (no console).
+[[bin]]
+name = "ZB_Downloader"
+path = "src/bin/gui.rs"
+
+# Command line program: same code, console subsystem.
+[[bin]]
+name = "zbdl"
+path = "src/bin/cli.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+url = "2"
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+zip = { version = "4", default-features = false, features = ["deflate"] }
+ureq = "3"
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
