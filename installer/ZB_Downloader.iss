@@ -43,7 +43,7 @@ Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\staging-lite\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\staging-lite\*"; DestDir: "{app}"; Excludes: "tools\ffmpeg.exe,tools\ffprobe.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\ZB Downloader"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
@@ -56,17 +56,64 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,ZB Downloader
 Type: filesandordirs; Name: "{app}\tools"
 
 [Code]
-function InitializeSetup(): Boolean;
-var
-  ErrorCode: Integer;
+const
+  FFmpegUrl = 'https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.zip';
+  FFmpegSHA256 = '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba';
+
+function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
 begin
-  if MsgBox('소스 코드를 다운로드하시겠습니까?' + #13#10 + #13#10 +
-    'ZB Downloader의 소스 코드는 GitHub에 공개되어 있습니다:' + #13#10 +
-    'https://github.com/asdasdasdasdvvv/ZB_Downloader' + #13#10 + #13#10 +
-    '예를 누르면 브라우저에서 소스 코드(zip) 다운로드가 시작되고, 설치는 그대로 계속됩니다.',
-    mbConfirmation, MB_YESNO) = IDYES then
-    ShellExec('open', 'https://github.com/asdasdasdasdvvv/ZB_Downloader/archive/refs/heads/main.zip', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+  if ProgressMax > 0 then
+    WizardForm.StatusLabel.Caption := Format('FFmpeg 다운로드 중... %d%%', [Progress * 100 div ProgressMax])
+  else
+    WizardForm.StatusLabel.Caption := 'FFmpeg 다운로드 중...';
   Result := True;
+end;
+
+procedure DownloadFFmpeg;
+var
+  ToolsDir, ZipPath, ExtractDir, BinDir, Params: string;
+  ResultCode: Integer;
+  FindRec: TFindRec;
+begin
+  ToolsDir := ExpandConstant('{app}\tools');
+  if FileExists(ToolsDir + '\ffmpeg.exe') and FileExists(ToolsDir + '\ffprobe.exe') then
+    Exit;
+  ForceDirectories(ToolsDir);
+  ZipPath := ExpandConstant('{tmp}\ffmpeg-essentials.zip');
+  ExtractDir := ExpandConstant('{tmp}\ffmpeg-extract');
+  try
+    WizardForm.StatusLabel.Caption := 'FFmpeg 다운로드 중...';
+    DownloadTemporaryFile(FFmpegUrl, 'ffmpeg-essentials.zip', FFmpegSHA256, @OnDownloadProgress);
+    WizardForm.StatusLabel.Caption := 'FFmpeg 압축 해제 중...';
+    Params := '-NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath ''' +
+      ZipPath + ''' -DestinationPath ''' + ExtractDir + ''' -Force"';
+    if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+      RaiseException('FFmpeg 압축 해제에 실패했습니다.');
+    BinDir := '';
+    if FindFirst(ExtractDir + '\*', FindRec) then begin
+      try
+        repeat
+          if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+             (FindRec.Name <> '.') and (FindRec.Name <> '..') and
+             FileExists(ExtractDir + '\' + FindRec.Name + '\bin\ffmpeg.exe') then
+            BinDir := ExtractDir + '\' + FindRec.Name + '\bin';
+        until not FindNext(FindRec);
+      finally
+        FindClose(FindRec);
+      end;
+    end;
+    if BinDir = '' then
+      RaiseException('다운로드한 FFmpeg 패키지에서 ffmpeg.exe를 찾지 못했습니다.');
+    if not FileCopy(BinDir + '\ffmpeg.exe', ToolsDir + '\ffmpeg.exe', False) then
+      RaiseException('ffmpeg.exe 복사에 실패했습니다.');
+    if not FileCopy(BinDir + '\ffprobe.exe', ToolsDir + '\ffprobe.exe', False) then
+      RaiseException('ffprobe.exe 복사에 실패했습니다.');
+  except
+    MsgBox('FFmpeg 자동 다운로드에 실패했습니다.' + #13#10 + GetExceptionMessage + #13#10 + #13#10 +
+      '설치는 완료됐습니다. 인터넷 연결을 확인한 뒤 앱을 다시 실행하거나, ' +
+      'FFmpeg를 직접 받아 tools 폴더에 넣어주세요:' + #13#10 + ToolsDir,
+      mbError, MB_OK);
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -80,8 +127,6 @@ begin
     SettingsDir := ExpandConstant('{userappdata}\ZB_Downloader');
     ForceDirectories(SettingsDir);
     SaveStringToFile(SettingsDir + '\language.txt', LangCode + #13#10, False);
+    DownloadFFmpeg;
   end;
 end;
-
-
-

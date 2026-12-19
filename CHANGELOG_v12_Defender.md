@@ -2,7 +2,8 @@
 
 ## v13.06
 
-- 설치 시 소스 코드 다운로드 팝업 추가, GitHub 공개 저장소 소스 공개 (https://github.com/asdasdasdasdvvv/ZB_Downloader)
+- FFmpeg/ffprobe는 셋업에 넣지 않고 설치 후 자동 다운로드(SHA-256 검증), 셋업 용량 감소
+- GitHub 공개 저장소 소스 공개 (https://github.com/asdasdasdasdvvv/ZB_Downloader)
 
 ## v13.05
 
